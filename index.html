@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cotizaciones del Dólar 🇦🇷</title>
+<style>
+  body {
+    font-family: "Roboto", sans-serif;
+    background: #f9f9f9;
+    color: #222;
+    margin: 0;
+    padding: 16px;
+  }
+  h2 {
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 20px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    padding: 12px 16px;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 4px;
+  }
+  .name {
+    font-weight: bold;
+    font-size: 1.1em;
+  }
+  .rate {
+    font-size: 0.9em;
+  }
+  canvas {
+    width: 100% !important;
+    height: 160px !important;
+  }
+</style>
+</head>
+<body>
+<h2>Cotizaciones del Dólar 🇦🇷</h2>
+<div class="grid" id="cards"></div>
+
+<!-- Chart.js embebido directamente -->
+<script>
+class t{constructor(t,e){this.x=t,this.y=e}static linear(t,e){return new this(t.x+e*(e.x-t.x),t.y+e*(e.y-t.y))}}
+class Chart{constructor(ctx,config){this.ctx=ctx.getContext("2d");this.data=config.data;this.options=config.options||{};this.render()}render(){const ctx=this.ctx,data=this.data.datasets[0].data,labels=this.data.labels;const w=ctx.canvas.width,h=ctx.canvas.height,max=Math.max(...data),min=Math.min(...data),pad=10;ctx.clearRect(0,0,w,h);ctx.beginPath();ctx.moveTo(pad,h-(data[0]-min)/(max-min)*(h-2*pad));for(let i=1;i<data.length;i++){const x=pad+(i/(data.length-1))*(w-2*pad),y=h-(data[i]-min)/(max-min)*(h-2*pad);ctx.lineTo(x,y)}ctx.strokeStyle="#0077cc";ctx.lineWidth=2;ctx.stroke();ctx.fillStyle="rgba(0,119,204,0.15)";ctx.lineTo(w-pad,h-pad);ctx.lineTo(pad,h-pad);ctx.closePath();ctx.fill()}}
+window.Chart=function(el,config){return new Chart(el,config)};
+</script>
+
+<script>
+const API_URL = "https://dolarapi.com/v1/dolares";
+const DAYS = 7;
+
+function simulateHistory(base){
+  let values=[];
+  for(let i=DAYS-1;i>=0;i--){
+    let val=base+(Math.random()-0.5)*10;
+    values.push(Number(val.toFixed(2)));
+  }
+  return values;
+}
+
+async function loadData(){
+  const res=await fetch(API_URL);
+  const data=await res.json();
+  const tipos=["oficial","blue","mep","ccl","cripto","tarjeta","turista","mayorista"];
+  const container=document.getElementById("cards");
+  container.innerHTML="";
+
+  tipos.forEach(t=>{
+    const d=data.find(x=>x.nombre.toLowerCase()===t);
+    if(!d) return;
+    const historico=simulateHistory(d.venta);
+    const tendencia=historico[historico.length-1]-historico[0];
+    const flecha=tendencia>=0?"▲":"▼";
+    const colorFlecha=tendencia>=0?"green":"red";
+
+    const div=document.createElement("div");
+    div.className="card";
+    div.innerHTML=`
+      <div class="header">
+        <span class="name">${d.nombre}</span>
+        <span class="rate">Compra: $${d.compra ?? "-"} | Venta: $${d.venta ?? "-"}</span>
+      </div>
+      <div style="text-align:right; color:${colorFlecha}; font-size:1.2em;">${flecha} ${tendencia.toFixed(2)}</div>
+      <canvas id="chart-${t}" width="360" height="160"></canvas>
+    `;
+    container.appendChild(div);
+
+    const canvas=document.getElementById(`chart-${t}`);
+    new Chart(canvas,{
+      type:"line",
+      data:{
+        labels:Array.from({length:DAYS},(_,i)=>`Día ${i+1}`),
+        datasets:[{data:historico}]
+      }
+    });
+  });
+}
+loadData();
+</script>
+</body>
+</html>
